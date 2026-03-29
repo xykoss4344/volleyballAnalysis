@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/imgui-populate"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/f0d09b6cd99acbaf618fee69ed85620b/imgui-populate.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/d0e087034ddd153ed3fc6e065188fe03/imgui-populate-complete.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-build.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-configure.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-download.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-install.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-mkdir.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-patch.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-test.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/imgui-subbuild/CMakeFiles/cbb172f499e618119fe97a27cedacfae/imgui-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"imgui-populate"
+		],
+		"name" : "imgui-populate"
+	}
+}

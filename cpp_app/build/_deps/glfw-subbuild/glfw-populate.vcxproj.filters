@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-mkdir.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-download.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-update.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-patch.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-configure.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-build.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-install.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\53807bcbd2c98fb88826756eccde09fb\glfw-populate-test.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\e06e237e79e53e00f9897cd629fb3680\glfw-populate-complete.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\07760b0189f9525c955e359f674ec834\glfw-populate.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\glfw-subbuild\CMakeFiles\glfw-populate" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{A2529C5F-E9CC-3D1A-9241-AC066856257A}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

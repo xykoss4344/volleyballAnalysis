@@ -1,0 +1,44 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-mkdir.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-download.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-update.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-patch.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-configure.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-build.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-install.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\cbb172f499e618119fe97a27cedacfae\imgui-populate-test.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\d0e087034ddd153ed3fc6e065188fe03\imgui-populate-complete.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\f0d09b6cd99acbaf618fee69ed85620b\imgui-populate.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+    <CustomBuild Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="C:\Users\Adminb\OneDrive\Documents\Projects\volleyballAnalysis\cpp_app\build\_deps\imgui-subbuild\CMakeFiles\imgui-populate" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{E820FD8B-BBA7-34E9-B18F-2C2764AEA2A5}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

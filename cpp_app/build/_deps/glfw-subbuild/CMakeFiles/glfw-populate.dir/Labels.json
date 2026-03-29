@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/glfw-populate"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/07760b0189f9525c955e359f674ec834/glfw-populate.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/e06e237e79e53e00f9897cd629fb3680/glfw-populate-complete.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-build.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-configure.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-download.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-install.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-mkdir.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-patch.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-test.rule"
+		},
+		{
+			"file" : "C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"glfw-populate"
+		],
+		"name" : "glfw-populate"
+	}
+}

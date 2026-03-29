@@ -1,0 +1,14 @@
+# Target labels
+ glfw-populate
+# Source files and their labels
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/glfw-populate
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/07760b0189f9525c955e359f674ec834/glfw-populate.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/e06e237e79e53e00f9897cd629fb3680/glfw-populate-complete.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-build.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-configure.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-download.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-install.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-mkdir.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-patch.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-test.rule
+C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-subbuild/CMakeFiles/53807bcbd2c98fb88826756eccde09fb/glfw-populate-update.rule

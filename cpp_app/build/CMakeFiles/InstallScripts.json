@@ -1,0 +1,10 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/cmake_install.cmake",
+		"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-build/cmake_install.cmake",
+		"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/glfw-build/src/cmake_install.cmake",
+		"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/build/_deps/json-build/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
