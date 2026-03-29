@@ -81,6 +81,7 @@ target_link_libraries(volleyball_analysis PRIVATE
     OpenGL::GL
     nlohmann_json::nlohmann_json
     Comdlg32       # Win32 GetOpenFileName (file picker)
+    winhttp        # WinHTTP for Claude API calls
     # onnxruntime::onnxruntime   # uncomment with vcpkg
 )
 

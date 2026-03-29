@@ -67,8 +67,11 @@ struct AppState {
     ReferenceState          ref_state;
     std::vector<ReferenceMotion> builtin_motions;
 
-    bool           show_profile_modal = false;
-    std::string    coaching_text;   // plain-English coaching feedback
+    bool           show_profile_modal  = false;
+    bool           show_settings_modal = false;
+    std::string    coaching_text;        // plain-English coaching feedback
+    std::string    api_key;              // Claude API key (loaded from config.ini)
+    char           settings_key_buf[64] = {};
 
     // ── Background analysis ────────────────────────────────────────────────
     std::thread              analysis_thread;
@@ -77,6 +80,7 @@ struct AppState {
     std::string              work_status;    // protected by work_mtx
     std::vector<std::vector<Point3D>> pending_poses;
     FullAnalysisResult               pending_result;
+    std::string                      pending_coaching;
 };
 
 static void on_glfw_error(int code, const char* msg) {
@@ -110,10 +114,13 @@ int main() {
     ImGui_ImplOpenGL3_Init("#version 330");
 
     AppState app;
-    app.video.texture     = create_video_texture();
-    app.history           = load_sessions();
+    app.video.texture      = create_video_texture();
+    app.history            = load_sessions();
     app.show_profile_modal = true;   // prompt profile on first launch
-    app.builtin_motions   = get_builtin_motions();
+    app.builtin_motions    = get_builtin_motions();
+    app.api_key            = get_api_key();
+    strncpy_s(app.settings_key_buf, sizeof(app.settings_key_buf),
+              app.api_key.c_str(), _TRUNCATE);
 
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -221,6 +228,7 @@ int main() {
                 std::lock_guard<std::mutex> lk(app.work_mtx);
                 app.pose_sequence = std::move(app.pending_poses);
                 app.analysis      = std::move(app.pending_result);
+                app.coaching_text = std::move(app.pending_coaching);
                 app.controls.status_msg = app.work_status;
             }
             app.controls.is_analyzing = false;
@@ -228,9 +236,6 @@ int main() {
             app.game_sense.situation_sel =
                 find_situation_for_play(app.analysis.detected_play, app.controls.position);
             app.game_sense.option_sel = 0;
-            app.coaching_text = generate_coaching_text(
-                app.analysis.performance, app.analysis.jump,
-                app.analysis.injury, app.controls.position);
             SessionRecord rec = make_session_record(
                 app.controls.path_buf, app.controls.position, app.analysis);
             save_session(rec);
@@ -297,6 +302,8 @@ int main() {
                 ImGui::Separator();
                 if (ImGui::MenuItem("Edit Profile..."))
                     app.show_profile_modal = true;
+                if (ImGui::MenuItem("Settings..."))
+                    app.show_settings_modal = true;
                 ImGui::Separator();
                 if (ImGui::MenuItem("Exit", "Alt+F4"))
                     glfwSetWindowShouldClose(window, GLFW_TRUE);
@@ -319,6 +326,18 @@ int main() {
         }
         if (draw_profile_modal(app.profile, app.controls.position))
             app.controls.status_msg = "Profile saved.";
+
+        // ── Settings modal ────────────────────────────────────────────────
+        if (app.show_settings_modal) {
+            ImGui::OpenPopup("##Settings");
+            app.show_settings_modal = false;
+        }
+        if (draw_settings_modal(app.settings_key_buf, sizeof(app.settings_key_buf))) {
+            app.api_key = app.settings_key_buf;
+            app.controls.status_msg = app.api_key.empty()
+                ? "API key cleared — using template coaching."
+                : "API key saved — AI coaching enabled.";
+        }
 
         // ── About modal ───────────────────────────────────────────────────
         ImGui::SetNextWindowSize({400, 160}, ImGuiCond_Always);
@@ -379,6 +398,16 @@ int main() {
             app.controls.is_analyzing = true;
             app.analysis_ready = false;
 
+            // Auto-play video from start so the user can watch the analysis pass-through
+            if (app.video.loaded) {
+                app.video.cap.set(cv::CAP_PROP_POS_FRAMES, 0);
+                app.video.cap.read(app.video.current_frame);
+                app.video.frame_idx     = 0;
+                app.video.is_playing    = true;
+                app.video.last_frame_t  = glfwGetTime();
+                app.video.tracking_valid = false; // will re-seed on first played frame
+            }
+
             // Get bbox of the selected player for focused pose extraction
             app.controls.player_sel = app.video.person_sel;
             float bbox_nx=0, bbox_ny=0, bbox_nw=0, bbox_nh=0;
@@ -404,9 +433,11 @@ int main() {
             if (app.analysis_thread.joinable())
                 app.analysis_thread.join();
 
+            std::string api_key_copy = app.api_key;
+
             app.analysis_thread = std::thread(
                 [&app, video_path, pos_val, fps_val, psel,
-                 bbox_nx, bbox_ny, bbox_nw, bbox_nh, prof_copy]() {
+                 bbox_nx, bbox_ny, bbox_nw, bbox_nh, prof_copy, api_key_copy]() {
                     // Each worker opens its own VideoCapture (cv::VideoCapture is not thread-safe)
                     cv::VideoCapture wc(video_path);
                     std::string local_status;
@@ -419,11 +450,29 @@ int main() {
                         app.work_status = "Running analysis...";
                     }
                     auto res = run_full_analysis(poses, pos_val, fps_val, prof_copy);
+
+                    // Generate coaching: try Claude API first, fall back to templates
                     {
                         std::lock_guard<std::mutex> lk(app.work_mtx);
-                        app.pending_poses  = std::move(poses);
-                        app.pending_result = std::move(res);
-                        app.work_status    = "Analysis complete!";
+                        app.work_status = !api_key_copy.empty()
+                            ? "Generating AI coaching..." : "Building coaching tips...";
+                    }
+                    std::string coaching;
+                    if (!api_key_copy.empty()) {
+                        std::string prompt = build_coaching_prompt(
+                            res.performance, res.jump, res.injury, pos_val);
+                        coaching = call_claude_api(api_key_copy, prompt);
+                    }
+                    if (coaching.empty())
+                        coaching = generate_coaching_text(
+                            res.performance, res.jump, res.injury, pos_val);
+
+                    {
+                        std::lock_guard<std::mutex> lk(app.work_mtx);
+                        app.pending_poses    = std::move(poses);
+                        app.pending_result   = std::move(res);
+                        app.pending_coaching = std::move(coaching);
+                        app.work_status      = "Analysis complete!";
                     }
                     app.analysis_ready = true;
                 }

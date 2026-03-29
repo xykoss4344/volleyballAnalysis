@@ -13,7 +13,21 @@
       "Bash(python3 -c \"import cv2; print\\(cv2.__version__\\); print\\([x for x in dir\\(cv2\\) if ''Tracker'' in x or ''tracker'' in x]\\)\")",
       "Bash(python -c \"import cv2; print\\(cv2.__version__\\); print\\([x for x in dir\\(cv2\\) if ''Tracker'' in x]\\)\")",
       "Bash(PY=\"/c/Users/Adminb/AppData/Local/Python/bin/python.exe\")",
-      "Bash(\"$PY\" \"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/src/pose_extractor.py\" \"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/2026-01-23 21-30-30.mp4\")"
+      "Bash(\"$PY\" \"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/cpp_app/src/pose_extractor.py\" \"C:/Users/Adminb/OneDrive/Documents/Projects/volleyballAnalysis/2026-01-23 21-30-30.mp4\")",
+      "Bash(cmake --build . --config Release)",
+      "Bash(Start-Process \"C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release\\\\volleyball_analysis.exe\")",
+      "Bash(cmd /c start \"\" \"C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release\\\\volleyball_analysis.exe\")",
+      "Bash(taskkill:*)",
+      "Bash(cmd /c taskkill /IM volleyball_analysis.exe /F 2>&1)",
+      "Bash(cmd /c taskkill /IM volleyball_analysis.exe /F)",
+      "Bash(cmd /c \"C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release\\\\volleyball_analysis.exe\")",
+      "Bash(cmd /c where volleyball_analysis.exe)",
+      "Bash(cmd /c \"cd C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release && volleyball_analysis.exe\")",
+      "Bash(cmd /c volleyball_analysis.exe)",
+      "Bash(echo exit=$?)",
+      "Bash(cmd /c \"tasklist /FI \\\\\"IMAGENAME eq volleyball_analysis.exe\\\\\" 2>&1\")",
+      "Bash(cmd /c \"cd /d C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release && volleyball_analysis.exe 2>&1\")",
+      "Bash(cmd /c \"dumpbin /DEPENDENTS C:\\\\Users\\\\Adminb\\\\OneDrive\\\\Documents\\\\Projects\\\\volleyballAnalysis\\\\cpp_app\\\\build\\\\Release\\\\volleyball_analysis.exe 2>&1 | findstr /i dll\")"
     ]
   }
 }

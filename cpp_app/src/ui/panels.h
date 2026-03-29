@@ -45,6 +45,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -219,7 +220,75 @@ struct VideoState {
     std::vector<std::vector<cv::Point2f>> track_pts;   // feature points per person
     int      redetect_counter = 0;                     // frames until next HOG re-scan
     bool     tracking_valid   = false;                 // false after a seek
+
+    // ── Draw-box state (Shift+drag to manually define player region) ────────
+    bool   is_drawing     = false;
+    ImVec2 draw_box_start = {0.f, 0.f};
+    ImVec2 draw_box_cur   = {0.f, 0.f};
+
+    // ── Ball tracking ─────────────────────────────────────────────────────
+    cv::Point2f ball_px        = {-1.f, -1.f}; // pixel coords in current frame (-1=none)
+    int         ball_radius_px = 0;
+    std::deque<cv::Point2f> ball_trail_px;      // pixel trail for last ~20 frames
+    int         ball_last_frame = -1;           // frame_idx when detection last ran
 };
+
+// Detect a volleyball in a BGR frame.
+// Returns {cx, cy, radius} in pixel coords, or {-1,-1,0} if not found.
+// Uses white-blob + yellow-panel colour masks followed by a circularity filter.
+static cv::Point3f detect_volleyball(const cv::Mat& frame) {
+    if (frame.empty()) return {-1.f, -1.f, 0.f};
+
+    cv::Mat hsv;
+    cv::cvtColor(frame, hsv, cv::COLOR_BGR2HSV);
+
+    // White mask (low saturation, high brightness)
+    cv::Mat white_mask;
+    cv::inRange(hsv, cv::Scalar(0, 0, 185), cv::Scalar(180, 65, 255), white_mask);
+
+    // Yellow/warm mask for coloured-panel volleyballs
+    cv::Mat yellow_mask;
+    cv::inRange(hsv, cv::Scalar(15, 70, 170), cv::Scalar(42, 255, 255), yellow_mask);
+
+    cv::Mat ball_mask;
+    cv::bitwise_or(white_mask, yellow_mask, ball_mask);
+
+    cv::Mat kernel = cv::getStructuringElement(cv::MORPH_ELLIPSE, {5, 5});
+    cv::morphologyEx(ball_mask, ball_mask, cv::MORPH_CLOSE, kernel);
+    cv::morphologyEx(ball_mask, ball_mask, cv::MORPH_OPEN,  kernel);
+
+    std::vector<std::vector<cv::Point>> contours;
+    cv::findContours(ball_mask, contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+
+    float best_score = 0.f;
+    cv::Point2f best_center = {-1.f, -1.f};
+    float best_radius = 0.f;
+
+    for (const auto& c : contours) {
+        float area = (float)cv::contourArea(c);
+        if (area < 80.f || area > 14000.f) continue;
+
+        cv::Point2f center;
+        float radius;
+        cv::minEnclosingCircle(c, center, radius);
+        if (radius < 8.f || radius > 90.f) continue;
+
+        // Circularity: 1.0 = perfect circle
+        float circ = area / (3.14159f * radius * radius);
+        if (circ < 0.55f) continue;
+
+        float score = circ * std::min(1.f, area / 2000.f);
+        if (score > best_score) {
+            best_score  = score;
+            best_center = center;
+            best_radius = radius;
+        }
+    }
+
+    if (best_score > 0.1f)
+        return {best_center.x, best_center.y, best_radius};
+    return {-1.f, -1.f, 0.f};
+}
 
 static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
                              const std::vector<std::vector<Point3D>>& pose_seq = {}) {
@@ -230,10 +299,40 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
     if (vs.loaded && !vs.current_frame.empty()) {
         cv::Mat display = vs.current_frame.clone();
 
+        // ── Ball tracking: run detection once per new video frame ─────────────
+        if (vs.frame_idx != vs.ball_last_frame) {
+            vs.ball_last_frame = vs.frame_idx;
+            cv::Point3f bd = detect_volleyball(display);
+            if (bd.z > 0.f) {
+                vs.ball_px        = {bd.x, bd.y};
+                vs.ball_radius_px = std::max(8, (int)bd.z);
+                vs.ball_trail_px.push_back(vs.ball_px);
+                if (vs.ball_trail_px.size() > 22)
+                    vs.ball_trail_px.pop_front();
+            } else {
+                vs.ball_px        = {-1.f, -1.f};
+                vs.ball_radius_px = 0;
+            }
+        }
+
         // ── Skeleton overlay drawn onto the video frame before upload ─────────
         int fi = vs.frame_idx;
         if (fi < (int)pose_seq.size() && (int)pose_seq[fi].size() >= 33) {
             const auto& lms = pose_seq[fi];
+
+            // Validity check: stub fallback data clusters all lower-body joints at y≤0.3.
+            // Real MediaPipe poses always have at least one lower-body landmark below 0.3.
+            float max_lower_y = 0.f;
+            for (int ji : {LM::L_HIP, LM::R_HIP, LM::L_KNEE, LM::R_KNEE, LM::L_ANKLE, LM::R_ANKLE})
+                max_lower_y = std::max(max_lower_y, lms[ji].y);
+
+            if (max_lower_y < 0.3f) {
+                // Stub data — skip misleading skeleton, show notice instead
+                cv::putText(display, "Pose tracking unavailable (MediaPipe not found)",
+                            {10, 28}, cv::FONT_HERSHEY_SIMPLEX, 0.55,
+                            cv::Scalar(40, 160, 255), 1, cv::LINE_AA);
+            } else {
+
             int fw = display.cols, fh2 = display.rows;
             auto to_px = [&](int idx) -> cv::Point {
                 return { (int)(lms[idx].x * fw), (int)(lms[idx].y * fh2) };
@@ -313,6 +412,26 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
                                    cv::Scalar(0, 60, 220), 2, cv::LINE_AA);
                 }
             }
+            } // end else (real pose data)
+        }
+
+        // ── Ball overlay drawn onto frame before upload ───────────────────────
+        if (vs.ball_px.x >= 0.f) {
+            // Fading trail
+            for (int ti = 1; ti < (int)vs.ball_trail_px.size(); ti++) {
+                float alpha = (float)ti / (float)vs.ball_trail_px.size();
+                cv::Scalar tc(0, (int)(160 * alpha), (int)(255 * alpha));
+                cv::line(display,
+                    {(int)vs.ball_trail_px[ti-1].x, (int)vs.ball_trail_px[ti-1].y},
+                    {(int)vs.ball_trail_px[ti].x,   (int)vs.ball_trail_px[ti].y},
+                    tc, 2, cv::LINE_AA);
+            }
+            // Ball circle + label
+            cv::circle(display, {(int)vs.ball_px.x, (int)vs.ball_px.y},
+                       vs.ball_radius_px + 4, cv::Scalar(0, 210, 255), 2, cv::LINE_AA);
+            cv::putText(display, "BALL",
+                        {(int)vs.ball_px.x + vs.ball_radius_px + 5, (int)vs.ball_px.y - 6},
+                        cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(0, 210, 255), 1, cv::LINE_AA);
         }
 
         upload_frame(vs.texture, display);
@@ -330,6 +449,80 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
         ImVec2 mp = ImGui::GetMousePos();
         bool mouse_clicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
 
+        // ── Draw-box interaction (Shift+drag to manually define player region) ──
+        ImGuiIO& vio = ImGui::GetIO();
+        bool over_img = (mp.x >= img_screen.x && mp.x <= img_screen.x + dw &&
+                         mp.y >= img_screen.y && mp.y <= img_screen.y + dh);
+
+        // Crosshair cursor hint when Shift is held over the image
+        if (over_img && vio.KeyShift)
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+
+        // Start draw on Shift+click
+        if (over_img && vio.KeyShift && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            vs.is_drawing     = true;
+            vs.draw_box_start = mp;
+            vs.draw_box_cur   = mp;
+        }
+
+        if (vs.is_drawing) {
+            if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                vs.draw_box_cur = mp;
+                // Rubber-band rectangle
+                ImVec2 tl = { std::min(vs.draw_box_start.x, vs.draw_box_cur.x),
+                              std::min(vs.draw_box_start.y, vs.draw_box_cur.y) };
+                ImVec2 br = { std::max(vs.draw_box_start.x, vs.draw_box_cur.x),
+                              std::max(vs.draw_box_start.y, vs.draw_box_cur.y) };
+                dl->AddRectFilled(tl, br, IM_COL32(100,220,255,22));
+                dl->AddRect(tl, br, IM_COL32(100,220,255,240), 0.0f, 0, 2.5f);
+                // Corner accent marks
+                float ck = 10.0f;
+                dl->AddLine(tl,                   {tl.x+ck,tl.y},  IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine(tl,                   {tl.x,tl.y+ck},  IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine({br.x-ck,tl.y},       {br.x,tl.y},     IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine({br.x,tl.y},           {br.x,tl.y+ck}, IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine({tl.x,br.y-ck},        {tl.x,br.y},    IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine({tl.x,br.y},           {tl.x+ck,br.y}, IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine({br.x-ck,br.y},        br,             IM_COL32(100,220,255,255), 2.5f);
+                dl->AddLine(br,                   {br.x,br.y-ck},  IM_COL32(100,220,255,255), 2.5f);
+                // "YOU" label
+                dl->AddText({tl.x+5, tl.y+4}, IM_COL32(100,220,255,255), "YOU");
+            } else {
+                // Mouse released — commit the box
+                vs.is_drawing = false;
+                float x1n = std::clamp((std::min(vs.draw_box_start.x, vs.draw_box_cur.x) - img_screen.x) / dw, 0.0f, 1.0f);
+                float y1n = std::clamp((std::min(vs.draw_box_start.y, vs.draw_box_cur.y) - img_screen.y) / dh, 0.0f, 1.0f);
+                float x2n = std::clamp((std::max(vs.draw_box_start.x, vs.draw_box_cur.x) - img_screen.x) / dw, 0.0f, 1.0f);
+                float y2n = std::clamp((std::max(vs.draw_box_start.y, vs.draw_box_cur.y) - img_screen.y) / dh, 0.0f, 1.0f);
+
+                if (x2n - x1n > 0.03f && y2n - y1n > 0.03f) {
+                    // Remove any previously drawn box (id=99) and add new one
+                    vs.persons.erase(
+                        std::remove_if(vs.persons.begin(), vs.persons.end(),
+                                       [](const TrackedPerson& t){ return t.id == 99; }),
+                        vs.persons.end());
+                    TrackedPerson tp;
+                    tp.nx = x1n; tp.ny = y1n;
+                    tp.nw = x2n - x1n; tp.nh = y2n - y1n;
+                    tp.id    = 99;
+                    tp.color = IM_COL32(100, 220, 255, 255);
+                    snprintf(tp.label, sizeof(tp.label), "YOU");
+                    vs.persons.push_back(tp);
+                    vs.person_sel = 99;
+                    // Re-seed LK tracking from the new box
+                    if (!vs.current_frame.empty()) {
+                        cv::cvtColor(vs.current_frame, vs.track_prev_gray, cv::COLOR_BGR2GRAY);
+                        std::vector<std::array<float,4>> bboxes;
+                        for (auto& tp2 : vs.persons)
+                            bboxes.push_back({tp2.nx, tp2.ny, tp2.nw, tp2.nh});
+                        vs.track_pts      = init_track_points(vs.track_prev_gray, bboxes);
+                        vs.tracking_valid = true;
+                        vs.redetect_counter = 0;
+                    }
+                }
+            }
+        }
+
         for (const auto& p : vs.persons) {
             float bx  = img_screen.x + p.nx * dw;
             float by  = img_screen.y + p.ny * dh;
@@ -340,7 +533,8 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
                              mp.y >= by && mp.y <= by+bph);
             bool selected = (vs.person_sel == p.id);
 
-            if (mouse_clicked && hovered)
+            // Only process click-to-select when NOT holding Shift (Shift = draw mode)
+            if (mouse_clicked && hovered && !vio.KeyShift)
                 vs.person_sel = selected ? 0 : p.id;
 
             // Alpha: full when selected/hovered, dimmed otherwise
@@ -385,27 +579,35 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
             }
         }
 
-        // Instruction when players detected but none selected
-        if (!vs.persons.empty() && vs.person_sel == 0) {
-            const char* hint = "Click a player to focus analysis on them";
+        // Bottom hint
+        {
+            const char* hint = vs.persons.empty()
+                ? "Shift+drag to draw your player box"
+                : (vs.person_sel == 0
+                    ? "Click player to select  |  Shift+drag to draw custom box"
+                    : "Shift+drag to redraw player box");
             ImVec2 hs = ImGui::CalcTextSize(hint);
             float hx = img_screen.x + (dw - hs.x) * 0.5f;
             float hy = img_screen.y + dh - hs.y - 10.0f;
             dl->AddRectFilled({hx-5,hy-3},{hx+hs.x+5,hy+hs.y+3},
                               IM_COL32(0,0,0,170), 3.0f);
-            dl->AddText({hx,hy}, IM_COL32(255,220,80,230), hint);
+            dl->AddText({hx,hy}, IM_COL32(255,220,80,210), hint);
         }
 
         // Detection status overlay (top-centre)
         {
-            char det_txt[80];
+            char det_txt[96];
+            int manual_count = 0;
+            for (const auto& tp : vs.persons) if (tp.id == 99) manual_count++;
+            int hog_count = (int)vs.persons.size() - manual_count;
             if (vs.persons.empty())
-                snprintf(det_txt, sizeof(det_txt),
-                         "No players detected — move to a frame with players visible");
+                snprintf(det_txt, sizeof(det_txt), "No players — Shift+drag to draw your player");
+            else if (manual_count > 0 && hog_count == 0)
+                snprintf(det_txt, sizeof(det_txt), "1 player (drawn)  |  tracking active");
             else
                 snprintf(det_txt, sizeof(det_txt),
-                         "%d player%s detected (HOG)  |  click to focus",
-                         (int)vs.persons.size(), vs.persons.size()==1 ? "" : "s");
+                         "%d player%s (HOG)  |  click to select  |  Shift+drag to draw",
+                         hog_count, hog_count == 1 ? "" : "s");
             ImVec2 dts = ImGui::CalcTextSize(det_txt);
             float  dx  = img_screen.x + (dw - dts.x) * 0.5f;
             float  dy  = img_screen.y + 6.0f;
@@ -442,6 +644,7 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
             vs.is_playing     = false;
             vs.tracking_valid = false;   // reset LK after seek
             vs.track_pts.clear();
+            vs.ball_trail_px.clear();    // reset ball trail after seek
             vs.cap.set(cv::CAP_PROP_POS_FRAMES, fi);
             vs.cap.read(vs.current_frame);
         }
@@ -454,6 +657,7 @@ static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
     auto seek = [&](int f) {
         vs.frame_idx  = std::clamp(f, 0, vs.total_frames-1);
         vs.is_playing = false;
+        vs.ball_trail_px.clear();
         vs.cap.set(cv::CAP_PROP_POS_FRAMES, vs.frame_idx);
         vs.cap.read(vs.current_frame);
     };
@@ -492,6 +696,37 @@ struct ControlsState {
     int      player_sel     = 0;   // 0 = auto (largest person), 1..N = specific
     int      detected_players = 0; // filled after video loads
 };
+
+// ── Settings modal — Claude API key ───────────────────────────────────────────
+// Returns true when the key was saved (caller should reload api_key).
+static bool draw_settings_modal(char* key_buf, int key_buf_size) {
+    bool saved = false;
+    ImGui::SetNextWindowSize({480, 160}, ImGuiCond_Always);
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(),
+                            ImGuiCond_Always, {0.5f, 0.5f});
+    if (ImGui::BeginPopupModal("##Settings", nullptr,
+            ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
+        ImGui::TextColored({0.95f,0.39f,0.10f,1.0f}, "Settings");
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextDisabled("Claude API Key (optional — enables AI coaching)");
+        ImGui::SetNextItemWidth(340.0f);
+        ImGui::InputText("##apikey", key_buf, key_buf_size,
+                         ImGuiInputTextFlags_Password);
+        ImGui::SameLine(0, 6);
+        if (ImGui::Button("Save##apisave", {60, 0})) {
+            save_api_key(std::string(key_buf));
+            saved = true;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::Spacing();
+        ImGui::TextDisabled("Leave blank to use offline template coaching.");
+        ImGui::Spacing();
+        if (ImGui::Button("Close", {80, 0})) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    return saved;
+}
 
 // Returns true when "Analyze" is clicked (caller triggers analysis)
 static bool draw_controls_panel(ControlsState& cs, VideoState& vs) {
@@ -573,6 +808,8 @@ static bool draw_controls_panel(ControlsState& cs, VideoState& vs) {
                 }
                 vs.redetect_counter = 0;
                 vs.tracking_valid   = true;
+                vs.ball_trail_px.clear();
+                vs.ball_last_frame  = -1;
             } else {
                 cs.status_msg   = "ERROR: Could not open video.";
                 vs.loaded       = false;
