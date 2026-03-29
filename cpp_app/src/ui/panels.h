@@ -221,13 +221,100 @@ struct VideoState {
     bool     tracking_valid   = false;                 // false after a seek
 };
 
-static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar) {
+static void draw_video_panel(VideoState& vs, const FullAnalysisResult& ar,
+                             const std::vector<std::vector<Point3D>>& pose_seq = {}) {
     ImVec2 avail = ImGui::GetContentRegionAvail();
     float  ctrl_h = 72.0f;
     float  vid_h  = avail.y - ctrl_h;
 
     if (vs.loaded && !vs.current_frame.empty()) {
         cv::Mat display = vs.current_frame.clone();
+
+        // ── Skeleton overlay drawn onto the video frame before upload ─────────
+        int fi = vs.frame_idx;
+        if (fi < (int)pose_seq.size() && (int)pose_seq[fi].size() >= 33) {
+            const auto& lms = pose_seq[fi];
+            int fw = display.cols, fh2 = display.rows;
+            auto to_px = [&](int idx) -> cv::Point {
+                return { (int)(lms[idx].x * fw), (int)(lms[idx].y * fh2) };
+            };
+            // Bones (green)
+            for (const auto& b : BONES_3D) {
+                int i = b[0], j = b[1];
+                if (i < 33 && j < 33 && lms[i].x > 0.001f && lms[j].x > 0.001f)
+                    cv::line(display, to_px(i), to_px(j),
+                             cv::Scalar(60, 220, 80), 2, cv::LINE_AA);
+            }
+            // Joint dots
+            for (int li = 0; li < 33; li++) {
+                if (lms[li].x > 0.001f)
+                    cv::circle(display, to_px(li), 3, cv::Scalar(255, 255, 255), -1, cv::LINE_AA);
+            }
+            // Spine alignment line (shoulder midpoint → hip midpoint)
+            if (lms[LM::L_SHOULDER].x > 0.001f && lms[LM::R_SHOULDER].x > 0.001f &&
+                lms[LM::L_HIP].x > 0.001f && lms[LM::R_HIP].x > 0.001f) {
+                cv::Point sh_mid = {
+                    (to_px(LM::L_SHOULDER).x + to_px(LM::R_SHOULDER).x) / 2,
+                    (to_px(LM::L_SHOULDER).y + to_px(LM::R_SHOULDER).y) / 2
+                };
+                cv::Point hp_mid = {
+                    (to_px(LM::L_HIP).x + to_px(LM::R_HIP).x) / 2,
+                    (to_px(LM::L_HIP).y + to_px(LM::R_HIP).y) / 2
+                };
+                float sdx = (float)(sh_mid.x - hp_mid.x);
+                float sdy = (float)(sh_mid.y - hp_mid.y);
+                float spine_angle = std::abs(std::atan2(sdx, -sdy) * 180.0f / 3.14159f);
+                cv::Scalar spine_col = spine_angle < 5.0f  ? cv::Scalar(60, 220, 80)
+                                     : spine_angle < 15.0f ? cv::Scalar(0, 200, 255)
+                                                            : cv::Scalar(0, 60, 220);
+                cv::line(display, sh_mid, hp_mid, spine_col, 2, cv::LINE_AA);
+            }
+            // Joint angle labels at elbows and knees
+            struct Trio { int a, b, c; };
+            static constexpr Trio trios[] = {
+                {LM::L_SHOULDER, LM::L_ELBOW, LM::L_WRIST},
+                {LM::R_SHOULDER, LM::R_ELBOW, LM::R_WRIST},
+                {LM::L_HIP,      LM::L_KNEE,  LM::L_ANKLE},
+                {LM::R_HIP,      LM::R_KNEE,  LM::R_ANKLE},
+            };
+            for (const auto& t : trios) {
+                if (lms[t.a].x <= 0.001f || lms[t.b].x <= 0.001f ||
+                    lms[t.c].x <= 0.001f) continue;
+                float ax = lms[t.a].x - lms[t.b].x, ay = lms[t.a].y - lms[t.b].y;
+                float cx = lms[t.c].x - lms[t.b].x, cy = lms[t.c].y - lms[t.b].y;
+                float magA = std::sqrt(ax*ax + ay*ay);
+                float magC = std::sqrt(cx*cx + cy*cy);
+                if (magA < 1e-5f || magC < 1e-5f) continue;
+                float dot = ax*cx + ay*cy;
+                int angle_deg = (int)std::round(std::acos(
+                    std::max(-1.0f, std::min(1.0f, dot/(magA*magC)))) * 180.0f / 3.14159f);
+                char buf[8]; snprintf(buf, sizeof(buf), "%d\xb0", angle_deg);
+                cv::putText(display, buf, to_px(t.b),
+                            cv::FONT_HERSHEY_SIMPLEX, 0.4, cv::Scalar(255,255,255),
+                            1, cv::LINE_AA);
+            }
+            // Fault highlight: red circle on worst correction joint
+            if (ar.valid) {
+                static constexpr int FAULT_JOINT[NUM_CORRECTIONS] = {
+                    LM::L_KNEE, LM::L_HIP, LM::R_ELBOW, LM::R_WRIST,
+                    LM::R_ANKLE, LM::L_ANKLE, LM::L_KNEE
+                };
+                float worst_score = 0.0f; int worst_ci = -1;
+                for (int ci = 0; ci < NUM_CORRECTIONS; ci++) {
+                    if (ar.performance.corrections[ci] > worst_score) {
+                        worst_score = ar.performance.corrections[ci];
+                        worst_ci = ci;
+                    }
+                }
+                if (worst_ci >= 0 && worst_score > 0.65f) {
+                    int j = FAULT_JOINT[worst_ci];
+                    if (j < 33 && lms[j].x > 0.001f)
+                        cv::circle(display, to_px(j), 14,
+                                   cv::Scalar(0, 60, 220), 2, cv::LINE_AA);
+                }
+            }
+        }
+
         upload_frame(vs.texture, display);
 
         float aspect = (float)display.cols / (float)display.rows;
@@ -521,6 +608,16 @@ static bool draw_controls_panel(ControlsState& cs, VideoState& vs) {
         : vs.loaded                  ? ImVec4{0.60f,0.90f,0.60f,1.0f}
                                      : ImVec4{0.55f,0.55f,0.62f,1.0f});
     ImGui::TextColored(sc, "%s", cs.status_msg.c_str());
+
+    // Animated progress bar while analyzing (spans remaining row width)
+    if (cs.is_analyzing) {
+        ImGui::SameLine(0, 10);
+        float pb_w = ImGui::GetContentRegionAvail().x - 4.0f;
+        if (pb_w > 20.0f) {
+            ImGui::SetNextItemWidth(pb_w);
+            ImGui::ProgressBar(-1.0f * (float)ImGui::GetTime(), {pb_w, 12.0f}, "");
+        }
+    }
 
     // ── Row 2: position + player selection ────────────────────────────────
     ImGui::Spacing();
@@ -1491,10 +1588,15 @@ static void draw_3d_tab(
     ImGui::SetNextItemWidth(120);
     ImGui::SliderFloat("Speed", &st.anim_speed, 0.1f, 4.0f, "%.1fx");
 
-    // Playback scrubber
+    // Playback scrubber + frame counter
     if (!pose_seq.empty()) {
-        ImGui::SetNextItemWidth(-1);
-        ImGui::SliderFloat("##3dtime", &st.anim_t, 0.0f, 1.0f, "Playback");
+        int total_f = (int)pose_seq.size();
+        int cur_f   = std::clamp((int)(st.anim_t * (total_f - 1)), 0, total_f - 1);
+        float scrub_w = ImGui::GetContentRegionAvail().x - 120.0f;
+        ImGui::SetNextItemWidth(std::max(60.0f, scrub_w));
+        ImGui::SliderFloat("##3dtime", &st.anim_t, 0.0f, 1.0f, "");
+        ImGui::SameLine(0, 8);
+        ImGui::TextDisabled("Frame %d / %d", cur_f + 1, total_f);
     }
 
     // Pro selector
@@ -2242,6 +2344,7 @@ static void draw_results_pane(const FullAnalysisResult& ar, Position pos,
                               ScenarioState& sc_state,
                               GameSenseState& gs_state,
                               const std::vector<std::vector<Point3D>>& pose_seq,
+                              const std::string& coaching_text,
                               ReferenceState& ref_state,
                               std::vector<ReferenceMotion>& builtins) {
     // Header strip
@@ -2300,6 +2403,23 @@ static void draw_results_pane(const FullAnalysisResult& ar, Position pos,
         }
         if (ImGui::BeginTabItem("3D View")) {
             draw_3d_tab(v3d, ar, pose_seq, pos, ref_state, builtins);
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Coaching")) {
+            ImGui::Spacing();
+            section_header("Coaching Feedback");
+            if (coaching_text.empty() || !ar.valid) {
+                ImGui::TextDisabled("Run analysis to receive coaching feedback.");
+            } else {
+                ImGui::PushTextWrapPos(ImGui::GetContentRegionAvail().x);
+                ImGui::TextWrapped("%s", coaching_text.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
+                ImGui::TextDisabled("Based on %d frames of pose data  |  Position: %s",
+                    (int)pose_seq.size(), position_name(pos));
+            }
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("History")) {

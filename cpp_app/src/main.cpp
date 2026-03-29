@@ -16,27 +16,26 @@
 #include "core/training_db.h"
 #include "core/session_db.h"
 #include "core/pro_player_db.h"
+#include "core/coaching_engine.h"
 #include "ui/panels.h"
 
 #include <iostream>
+#include <thread>
+#include <atomic>
+#include <mutex>
 
 // ── Full analysis pipeline ─────────────────────────────────────────────────────
-static FullAnalysisResult run_full_analysis(cv::VideoCapture& cap,
-                                            Position pos, float fps,
-                                            const UserProfile& prof,
-                                            int player_sel = 0,
-                                            const std::string& video_path = "",
-                                            float bbox_nx=0, float bbox_ny=0,
-                                            float bbox_nw=0, float bbox_nh=0,
-                                            std::string* status_msg = nullptr) {
+// Accepts a pre-extracted pose sequence and runs all analysis passes on it.
+static FullAnalysisResult run_full_analysis(
+    const std::vector<std::vector<Point3D>>& pose_seq,
+    Position pos, float fps,
+    const UserProfile& prof) {
     FullAnalysisResult result;
-    auto pose_seq = extract_poses(cap, video_path, player_sel,
-                                  bbox_nx, bbox_ny, bbox_nw, bbox_nh, status_msg);
-    result.performance = run_onnx_inference(pose_seq, pos);
+    result.performance   = run_onnx_inference(pose_seq, pos);
     result.detected_play = detect_play_type(result.performance, pos);
-    auto jump_events   = detect_jumps(pose_seq, fps);
-    result.jump        = aggregate_jumps(jump_events);
-    result.injury      = compute_injury_risk(result.jump, result.performance);
+    auto jump_events     = detect_jumps(pose_seq, fps);
+    result.jump          = aggregate_jumps(jump_events);
+    result.injury        = compute_injury_risk(result.jump, result.performance);
 
     // Injury flag from profile overrides form-based estimate
     if (prof.has_injury && prof.injury_notes[0] != '\0') {
@@ -69,6 +68,15 @@ struct AppState {
     std::vector<ReferenceMotion> builtin_motions;
 
     bool           show_profile_modal = false;
+    std::string    coaching_text;   // plain-English coaching feedback
+
+    // ── Background analysis ────────────────────────────────────────────────
+    std::thread              analysis_thread;
+    std::atomic<bool>        analysis_ready { false };
+    std::mutex               work_mtx;
+    std::string              work_status;    // protected by work_mtx
+    std::vector<std::vector<Point3D>> pending_poses;
+    FullAnalysisResult               pending_result;
 };
 
 static void on_glfw_error(int code, const char* msg) {
@@ -206,6 +214,59 @@ int main() {
             }
         }
 
+        // ── Check if background analysis finished ──────────────────────────
+        if (app.analysis_ready.load()) {
+            app.analysis_ready = false;
+            {
+                std::lock_guard<std::mutex> lk(app.work_mtx);
+                app.pose_sequence = std::move(app.pending_poses);
+                app.analysis      = std::move(app.pending_result);
+                app.controls.status_msg = app.work_status;
+            }
+            app.controls.is_analyzing = false;
+            app.scenario = ScenarioState{};
+            app.game_sense.situation_sel =
+                find_situation_for_play(app.analysis.detected_play, app.controls.position);
+            app.game_sense.option_sel = 0;
+            app.coaching_text = generate_coaching_text(
+                app.analysis.performance, app.analysis.jump,
+                app.analysis.injury, app.controls.position);
+            SessionRecord rec = make_session_record(
+                app.controls.path_buf, app.controls.position, app.analysis);
+            save_session(rec);
+            app.history = load_sessions();
+            // Reset 3D animation to start of sequence
+            app.view3d.animating  = false;
+            app.view3d.anim_t     = 0.0f;
+        }
+
+        // ── Sync worker status to controls display ─────────────────────────
+        if (app.controls.is_analyzing) {
+            std::lock_guard<std::mutex> lk(app.work_mtx);
+            if (!app.work_status.empty())
+                app.controls.status_msg = app.work_status;
+        }
+
+        // ── Video ↔ 3D view time sync ──────────────────────────────────────
+        if (!app.pose_sequence.empty() && app.video.loaded) {
+            int total = (int)app.pose_sequence.size();
+            if (app.view3d.animating) {
+                // 3D playback driving: seek video to matching frame
+                int target = std::clamp(
+                    (int)(app.view3d.anim_t * (total - 1)), 0, total - 1);
+                if (target != app.video.frame_idx) {
+                    app.video.cap.set(cv::CAP_PROP_POS_FRAMES, target);
+                    app.video.cap.read(app.video.current_frame);
+                    app.video.frame_idx      = target;
+                    app.video.tracking_valid = false;
+                }
+            } else {
+                // Video position driving: update 3D scrubber
+                app.view3d.anim_t =
+                    (float)app.video.frame_idx / (float)std::max(1, total - 1);
+            }
+        }
+
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
@@ -288,7 +349,7 @@ int main() {
         // Left: video
         ImGui::PushStyleColor(ImGuiCol_ChildBg, {0.06f,0.06f,0.09f,1.0f});
         ImGui::BeginChild("##Video", {left_w, main_h}, true);
-        draw_video_panel(app.video, app.analysis);
+        draw_video_panel(app.video, app.analysis, app.pose_sequence);
         ImGui::EndChild();
         ImGui::PopStyleColor();
 
@@ -300,7 +361,7 @@ int main() {
         draw_results_pane(
             app.analysis, app.controls.position, app.history,
             app.profile, app.view3d, app.scenario, app.game_sense,
-            app.pose_sequence,
+            app.pose_sequence, app.coaching_text,
             app.ref_state, app.builtin_motions);
         ImGui::EndChild();
         ImGui::PopStyleColor();
@@ -313,10 +374,10 @@ int main() {
         ImGui::EndChild();
         ImGui::PopStyleColor();
 
-        // ── Trigger analysis ───────────────────────────────────────────────
-        if (trigger) {
+        // ── Trigger analysis (launches background thread) ──────────────────
+        if (trigger && !app.controls.is_analyzing) {
             app.controls.is_analyzing = true;
-            app.controls.status_msg   = "Extracting poses...";
+            app.analysis_ready = false;
 
             // Get bbox of the selected player for focused pose extraction
             app.controls.player_sel = app.video.person_sel;
@@ -327,28 +388,46 @@ int main() {
                 }
             }
 
-            std::string video_path = app.controls.path_buf;
-            app.pose_sequence = extract_poses(
-                app.video.cap, video_path, app.controls.player_sel,
-                bbox_nx, bbox_ny, bbox_nw, bbox_nh, &app.controls.status_msg);
+            std::string  video_path = app.controls.path_buf;
+            Position     pos_val    = app.controls.position;
+            float        fps_val    = (float)app.video.fps;
+            int          psel       = app.controls.player_sel;
+            UserProfile  prof_copy  = app.profile;
 
-            app.controls.status_msg = "Running analysis...";
-            app.analysis = run_full_analysis(
-                app.video.cap, app.controls.position,
-                (float)app.video.fps, app.profile, app.controls.player_sel,
-                video_path, bbox_nx, bbox_ny, bbox_nw, bbox_nh,
-                &app.controls.status_msg);
-            app.scenario      = ScenarioState{};   // reset scenario on new analysis
-            // Auto-navigate game sense to the relevant situation for this clip
-            app.game_sense.situation_sel =
-                find_situation_for_play(app.analysis.detected_play, app.controls.position);
-            app.game_sense.option_sel = 0;
-            SessionRecord rec = make_session_record(
-                app.controls.path_buf, app.controls.position, app.analysis);
-            save_session(rec);
-            app.history = load_sessions();
-            app.controls.is_analyzing = false;
-            app.controls.status_msg   = "Analysis complete!";
+            {
+                std::lock_guard<std::mutex> lk(app.work_mtx);
+                app.work_status = "Extracting poses...";
+            }
+            app.controls.status_msg = "Extracting poses...";
+
+            // Join any previous worker before launching a new one
+            if (app.analysis_thread.joinable())
+                app.analysis_thread.join();
+
+            app.analysis_thread = std::thread(
+                [&app, video_path, pos_val, fps_val, psel,
+                 bbox_nx, bbox_ny, bbox_nw, bbox_nh, prof_copy]() {
+                    // Each worker opens its own VideoCapture (cv::VideoCapture is not thread-safe)
+                    cv::VideoCapture wc(video_path);
+                    std::string local_status;
+
+                    auto poses = extract_poses(wc, video_path, psel,
+                                               bbox_nx, bbox_ny, bbox_nw, bbox_nh,
+                                               &local_status);
+                    {
+                        std::lock_guard<std::mutex> lk(app.work_mtx);
+                        app.work_status = "Running analysis...";
+                    }
+                    auto res = run_full_analysis(poses, pos_val, fps_val, prof_copy);
+                    {
+                        std::lock_guard<std::mutex> lk(app.work_mtx);
+                        app.pending_poses  = std::move(poses);
+                        app.pending_result = std::move(res);
+                        app.work_status    = "Analysis complete!";
+                    }
+                    app.analysis_ready = true;
+                }
+            );
         }
 
         ImGui::End();
@@ -362,6 +441,10 @@ int main() {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         glfwSwapBuffers(window);
     }
+
+    // Join background analysis thread before tearing down
+    if (app.analysis_thread.joinable())
+        app.analysis_thread.join();
 
     app.video.cap.release();
     glDeleteTextures(1, &app.video.texture);
